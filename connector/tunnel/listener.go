@@ -1,6 +1,7 @@
 package tunnel
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"strconv"
@@ -8,6 +9,7 @@ import (
 	"github.com/go-gost/core/logger"
 	mdata "github.com/go-gost/core/metadata"
 	"github.com/go-gost/relay"
+	ictx "github.com/go-gost/x/internal/ctx"
 	"github.com/go-gost/x/internal/util/mux"
 	mdx "github.com/go-gost/x/metadata"
 )
@@ -68,8 +70,10 @@ func (p *bindListener) getPeerConn(conn net.Conn) (net.Conn, error) {
 	}
 
 	var md mdata.Metadata
+	ctx := context.Background()
 	if host != "" {
 		md = mdx.NewMetadata(map[string]any{"host": host})
+		ctx = ictx.ContextWithMetadata(ctx, md)
 	}
 
 	if p.network == "udp" {
@@ -86,6 +90,7 @@ func (p *bindListener) getPeerConn(conn net.Conn) (net.Conn, error) {
 		localAddr:  p.addr,
 		remoteAddr: raddr,
 		md:         md,
+		ctx:        ctx,
 	}
 	return cn, nil
 }

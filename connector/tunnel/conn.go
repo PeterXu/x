@@ -1,6 +1,7 @@
 package tunnel
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"github.com/go-gost/core/common/bufpool"
 	mdata "github.com/go-gost/core/metadata"
 	"github.com/go-gost/relay"
+	xctx "github.com/go-gost/x/ctx"
 	xrelay "github.com/go-gost/x/internal/util/relay"
 )
 
@@ -79,6 +81,7 @@ type bindConn struct {
 	localAddr  net.Addr
 	remoteAddr net.Addr
 	md         mdata.Metadata
+	ctx        context.Context
 }
 
 func (c *bindConn) LocalAddr() net.Addr {
@@ -93,6 +96,19 @@ func (c *bindConn) RemoteAddr() net.Addr {
 func (c *bindConn) Metadata() mdata.Metadata {
 	return c.md
 }
+
+// Context implements xctx.Context, propagating the per-connection context
+// (carrying the tunnel-bound dst host in metadata) through listener/handler
+// wrappers. service.go extracts this so downstream handlers can read the dst.
+func (c *bindConn) Context() context.Context {
+	return c.ctx
+}
+
+// Compile-time assertions for interface satisfaction.
+var (
+	_ mdata.Metadatable = (*bindConn)(nil)
+	_ xctx.Context      = (*bindConn)(nil)
+)
 
 type bindUDPConn struct {
 	net.Conn

@@ -36,6 +36,13 @@ type metadata struct {
 	privateKey  crypto.PrivateKey
 	alpn        string
 	mitmBypass  bypass.Bypass
+
+	// autoForwarder, when set, reads the target host from the inbound
+	// connection's metadata (set by tunnel/relay bindListener as the dst
+	// carried through the reverse tunnel). This enables dynamic-dst
+	// forwarding for patterns like SOCKS5 ingress -> tunnel -> rtcp,
+	// where the dst is decided by the client at CONNECT time.
+	autoForwarder bool
 }
 
 func (h *forwardHandler) parseMetadata(md mdata.Metadata) (err error) {
@@ -72,6 +79,8 @@ func (h *forwardHandler) parseMetadata(md mdata.Metadata) (err error) {
 	}
 	h.md.alpn = mdutil.GetString(md, "mitm.alpn")
 	h.md.mitmBypass = registry.BypassRegistry().Get(mdutil.GetString(md, "mitm.bypass"))
+
+	h.md.autoForwarder = mdutil.GetString(md, "forwarder") == "auto"
 
 	return
 }

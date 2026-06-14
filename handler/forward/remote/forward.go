@@ -88,11 +88,19 @@ func (h *forwardHandler) handleRawForwarding(ctx context.Context, conn net.Conn,
 	return nil
 }
 
-// selectTarget picks a forwarding target, preferring the host from context
-// metadata when set, then falling back to hop selection.
+// selectTarget picks a forwarding target.
+//
+// Order of precedence:
+//  1. When autoForwarder is enabled, read "host" from ctx metadata. The
+//     tunnel/relay bindListener sets this via xctx.Context (carried through
+//     listener wrappers), so the dst from the client's CONNECT request can
+//     be used directly. Opt-in via handler metadata `forwarder: auto`.
+//  2. Hop selection (forwarder.nodes with filters).
 func (h *forwardHandler) selectTarget(ctx context.Context, proto string) *chain.Node {
-	if host := mdutil.GetString(ictx.MetadataFromContext(ctx), "host"); host != "" {
-		return &chain.Node{Addr: host}
+	if h.md.autoForwarder {
+		if host := mdutil.GetString(ictx.MetadataFromContext(ctx), "host"); host != "" {
+			return &chain.Node{Addr: host}
+		}
 	}
 	if curHop := h.getHop(); curHop != nil {
 		return curHop.Select(ctx, hop.ProtocolSelectOption(proto))
